@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <defs>
+    <linearGradient id="kebunku-bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#065f46" />
+      <stop offset="100%" stop-color="#064e3b" />
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" rx="108" fill="url(#kebunku-bg)" />
+  <rect x="44" y="44" width="424" height="424" rx="80" fill="none" stroke="#10b981" stroke-opacity="0.28" stroke-width="4" />
+  <!-- Coffee leaf / plantation motif -->
+  <path d="M164 316 C164 218, 224 148, 344 138 C338 248, 278 322, 164 316 Z" fill="#ffffff" />
+  <path d="M164 316 C214 268, 266 218, 326 156" fill="none" stroke="#065f46" stroke-width="14" stroke-linecap="round" />
+  <!-- Ledger bars / golden coffee cherry dot -->
+  <circle cx="326" cy="326" r="46" fill="#f59e0b" />
+  <path d="M306 326 L320 340 L348 312" fill="none" stroke="#ffffff" stroke-width="12" stroke-linecap="round" stroke-linejoin="round" />
+  <rect x="158" y="346" width="102" height="22" rx="11" fill="#a7f3d0" />
+</svg>

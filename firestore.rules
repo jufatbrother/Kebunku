@@ -1,0 +1,480 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global Safety Net (Default-Deny Catch-All)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // =========================================================================
+    // Global Hardened Primitives
+    // =========================================================================
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedEmail() {
+      return isSignedIn()
+        && request.auth.token.email_verified == true
+        && request.auth.token.email is string
+        && request.auth.token.email.size() <= 160;
+    }
+
+    function callerEmail() {
+      return request.auth.token.email.lower();
+    }
+
+    function isValidDateStr(d) {
+      return d is string && d.size() == 10 && d.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$');
+    }
+
+    function isValidEmailList(arr) {
+      return arr is list
+        && arr.size() <= 20
+        && (arr.size() == 0 || (arr[0] is string && arr[0].size() >= 3 && arr[0].size() <= 160));
+    }
+
+    function isEstateOwner(estateId) {
+      return isSignedIn()
+        && isVerifiedEmail()
+        && exists(/databases/$(database)/documents/estates/$(estateId))
+        && get(/databases/$(database)/documents/estates/$(estateId)).data.ownerId == request.auth.uid;
+    }
+
+    function isEstateMember(estateId) {
+      return isSignedIn()
+        && isVerifiedEmail()
+        && exists(/databases/$(database)/documents/estates/$(estateId))
+        && (
+          get(/databases/$(database)/documents/estates/$(estateId)).data.ownerId == request.auth.uid
+          || (callerEmail() in get(/databases/$(database)/documents/estates/$(estateId)).data.memberEmails)
+        );
+    }
+
+    // =========================================================================
+    // Entity Validation Blueprints
+    // =========================================================================
+    function isValidUser(data, userId) {
+      return data.keys().hasAll(['uid', 'displayName', 'email', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'displayName', 'email', 'activeEstateId', 'createdAt', 'updatedAt'])
+        && data.uid is string && data.uid == userId && isValidId(data.uid)
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 120
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 160
+        && (!('activeEstateId' in data) || (data.activeEstateId is string && data.activeEstateId.size() <= 128))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidEstate(data) {
+      return data.keys().hasAll(['name', 'location', 'areaHa', 'ownerId', 'ownerEmail', 'memberEmails', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['name', 'location', 'areaHa', 'ownerId', 'ownerEmail', 'memberEmails', 'createdAt', 'updatedAt'])
+        && data.name is string && data.name.size() >= 2 && data.name.size() <= 120
+        && data.location is string && data.location.size() <= 140
+        && data.areaHa is number && data.areaHa >= 0 && data.areaHa <= 1000000
+        && data.ownerId is string && isValidId(data.ownerId)
+        && data.ownerEmail is string && data.ownerEmail.size() >= 3 && data.ownerEmail.size() <= 160
+        && isValidEmailList(data.memberEmails)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidHarvest(data, estateId) {
+      return data.keys().hasAll([
+          'estateId', 'date', 'blockName', 'millName', 'ticketNumber',
+          'coffeeType', 'canCount', 'wagePerCan',
+          'grossWeightKg', 'deductionKg', 'netWeightKg', 'pricePerKg',
+          'totalRevenue', 'status', 'notes', 'createdBy', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'estateId', 'date', 'blockName', 'millName', 'ticketNumber',
+          'coffeeType', 'canCount', 'wagePerCan',
+          'grossWeightKg', 'deductionKg', 'netWeightKg', 'pricePerKg',
+          'totalRevenue', 'status', 'notes', 'createdBy', 'createdAt', 'updatedAt'
+        ])
+        && data.estateId is string && data.estateId == estateId && isValidId(data.estateId)
+        && isValidDateStr(data.date)
+        && data.blockName is string && data.blockName.size() <= 80
+        && data.millName is string && data.millName.size() >= 1 && data.millName.size() <= 100
+        && data.ticketNumber is string && data.ticketNumber.size() <= 60
+        && data.coffeeType in ['kopi_merah', 'gabah', 'ose']
+        && data.canCount is number && data.canCount >= 0 && data.canCount <= 1000000
+        && data.wagePerCan is number && data.wagePerCan >= 0 && data.wagePerCan <= 10000000
+        && data.grossWeightKg is number && data.grossWeightKg >= 0 && data.grossWeightKg <= 10000000
+        && data.deductionKg is number && data.deductionKg >= 0 && data.deductionKg <= data.grossWeightKg
+        && data.netWeightKg is number && data.netWeightKg >= 0 && data.netWeightKg <= data.grossWeightKg
+        && data.pricePerKg is number && data.pricePerKg >= 0 && data.pricePerKg <= 10000000
+        && data.totalRevenue is number && data.totalRevenue > 0
+        && data.status in ['verified', 'pending']
+        && data.notes is string && data.notes.size() <= 300
+        && data.createdBy is string && isValidId(data.createdBy)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidExpense(data, estateId) {
+      return data.keys().hasAll([
+          'estateId', 'date', 'category', 'description', 'recipient',
+          'canCount', 'ratePerCan',
+          'amount', 'receiptRef', 'notes', 'createdBy', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'estateId', 'date', 'category', 'description', 'recipient',
+          'canCount', 'ratePerCan',
+          'amount', 'receiptRef', 'notes', 'createdBy', 'createdAt', 'updatedAt'
+        ])
+        && data.estateId is string && data.estateId == estateId && isValidId(data.estateId)
+        && isValidDateStr(data.date)
+        && data.category in ['upah_petik', 'upah_jaga_kebun', 'upah_panen', 'transportasi', 'pupuk_perawatan', 'operasional_kebun', 'administrasi', 'lainnya']
+        && data.description is string && data.description.size() >= 2 && data.description.size() <= 200
+        && data.recipient is string && data.recipient.size() <= 100
+        && data.canCount is number && data.canCount >= 0 && data.canCount <= 1000000
+        && data.ratePerCan is number && data.ratePerCan >= 0 && data.ratePerCan <= 10000000
+        && data.amount is number && data.amount > 0 && data.amount <= 100000000000
+        && data.receiptRef is string && data.receiptRef.size() <= 60
+        && data.notes is string && data.notes.size() <= 300
+        && data.createdBy is string && isValidId(data.createdBy)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidShareholder(data, estateId) {
+      return data.keys().hasAll([
+          'estateId', 'name', 'email', 'roleLabel', 'sharePercent',
+          'initialCapital', 'bankInfo', 'isActive', 'createdBy', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'estateId', 'name', 'email', 'roleLabel', 'sharePercent',
+          'initialCapital', 'bankInfo', 'isActive', 'createdBy', 'createdAt', 'updatedAt'
+        ])
+        && data.estateId is string && data.estateId == estateId && isValidId(data.estateId)
+        && data.name is string && data.name.size() >= 2 && data.name.size() <= 100
+        && data.email is string && data.email.size() <= 160
+        && data.roleLabel is string && data.roleLabel.size() <= 60
+        && data.sharePercent is number && data.sharePercent > 0 && data.sharePercent <= 100
+        && data.initialCapital is number && data.initialCapital >= 0
+        && data.bankInfo is string && data.bankInfo.size() <= 120
+        && data.isActive is bool
+        && data.createdBy is string && isValidId(data.createdBy)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidDistribution(data, estateId) {
+      return data.keys().hasAll([
+          'estateId', 'periodLabel', 'startDate', 'endDate',
+          'totalHarvestKg', 'totalRevenue', 'totalExpenses', 'netProfit',
+          'distributedAmount', 'status', 'notes', 'createdBy', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'estateId', 'periodLabel', 'startDate', 'endDate',
+          'totalHarvestKg', 'totalRevenue', 'totalExpenses', 'netProfit',
+          'distributedAmount', 'status', 'notes', 'createdBy', 'createdAt', 'updatedAt'
+        ])
+        && data.estateId is string && data.estateId == estateId && isValidId(data.estateId)
+        && data.periodLabel is string && data.periodLabel.size() >= 2 && data.periodLabel.size() <= 80
+        && isValidDateStr(data.startDate)
+        && isValidDateStr(data.endDate)
+        && data.totalHarvestKg is number && data.totalHarvestKg >= 0
+        && data.totalRevenue is number && data.totalRevenue >= 0
+        && data.totalExpenses is number && data.totalExpenses >= 0
+        && data.netProfit is number
+        && data.distributedAmount is number && data.distributedAmount >= 0
+        && data.status in ['open', 'settled']
+        && data.notes is string && data.notes.size() <= 300
+        && data.createdBy is string && isValidId(data.createdBy)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidPayout(data, estateId, distributionId) {
+      return data.keys().hasAll([
+          'estateId', 'distributionId', 'shareholderId', 'shareholderName',
+          'shareholderEmail', 'sharePercent', 'amount', 'status',
+          'paidDate', 'transferRef', 'createdBy', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'estateId', 'distributionId', 'shareholderId', 'shareholderName',
+          'shareholderEmail', 'sharePercent', 'amount', 'status',
+          'paidDate', 'transferRef', 'createdBy', 'createdAt', 'updatedAt'
+        ])
+        && data.estateId is string && data.estateId == estateId && isValidId(data.estateId)
+        && data.distributionId is string && data.distributionId == distributionId && isValidId(data.distributionId)
+        && data.shareholderId is string && isValidId(data.shareholderId)
+        && data.shareholderName is string && data.shareholderName.size() >= 2 && data.shareholderName.size() <= 100
+        && data.shareholderEmail is string && data.shareholderEmail.size() <= 160
+        && data.sharePercent is number && data.sharePercent > 0 && data.sharePercent <= 100
+        && data.amount is number && data.amount >= 0
+        && data.status in ['pending', 'paid']
+        && data.paidDate is string && data.paidDate.size() <= 20
+        && data.transferRef is string && data.transferRef.size() <= 80
+        && data.createdBy is string && isValidId(data.createdBy)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // =========================================================================
+    // Collection Rules
+    // =========================================================================
+
+    // Private User Profile (Strict Owner-Only, Zero List/Cross-Read)
+    match /users/{userId} {
+      allow get: if isSignedIn() && isVerifiedEmail() && isValidId(userId) && request.auth.uid == userId;
+      allow create: if isSignedIn()
+        && isVerifiedEmail()
+        && isValidId(userId)
+        && request.auth.uid == userId
+        && isValidUser(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isSignedIn()
+        && isVerifiedEmail()
+        && isValidId(userId)
+        && request.auth.uid == userId
+        && isValidUser(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'activeEstateId', 'updatedAt']);
+      allow delete: if false;
+    }
+
+    // Coffee Estates (Owner writes; Shareholders in memberEmails read transparently)
+    match /estates/{estateId} {
+      allow get: if isSignedIn()
+        && isVerifiedEmail()
+        && isValidId(estateId)
+        && (existing().ownerId == request.auth.uid || (callerEmail() in existing().memberEmails));
+
+      allow list: if isSignedIn()
+        && isVerifiedEmail()
+        && (resource.data.ownerId == request.auth.uid || (callerEmail() in resource.data.memberEmails));
+
+      allow create: if isSignedIn()
+        && isVerifiedEmail()
+        && isValidId(estateId)
+        && isValidEstate(incoming())
+        && incoming().ownerId == request.auth.uid
+        && incoming().ownerEmail == request.auth.token.email
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isSignedIn()
+        && isVerifiedEmail()
+        && isValidId(estateId)
+        && isValidEstate(incoming())
+        && existing().ownerId == request.auth.uid
+        && incoming().ownerId == existing().ownerId
+        && incoming().ownerEmail == existing().ownerEmail
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          incoming().diff(existing()).affectedKeys().hasOnly(['name', 'location', 'areaHa', 'memberEmails', 'updatedAt'])
+        );
+
+      allow delete: if isSignedIn()
+        && isVerifiedEmail()
+        && isValidId(estateId)
+        && existing().ownerId == request.auth.uid;
+
+      // Harvest Records Subcollection
+      match /harvests/{harvestId} {
+        allow get: if isValidId(estateId) && isValidId(harvestId) && isEstateMember(estateId);
+        allow list: if isValidId(estateId) && isEstateMember(estateId);
+
+        allow create: if isSignedIn()
+          && isVerifiedEmail()
+          && isValidId(estateId)
+          && isValidId(harvestId)
+          && isValidHarvest(incoming(), estateId)
+          && incoming().createdBy == request.auth.uid
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && isEstateOwner(estateId);
+
+        allow update: if isSignedIn()
+          && isVerifiedEmail()
+          && isValidId(estateId)
+          && isValidId(harvestId)
+          && isValidHarvest(incoming(), estateId)
+          && incoming().estateId == existing().estateId
+          && incoming().createdBy == existing().createdBy
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && (
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'date', 'blockName', 'millName', 'ticketNumber',
+              'coffeeType', 'canCount', 'wagePerCan',
+              'grossWeightKg', 'deductionKg', 'netWeightKg',
+              'pricePerKg', 'totalRevenue', 'status', 'notes', 'updatedAt'
+            ])
+          )
+          && isEstateOwner(estateId);
+
+        allow delete: if isValidId(estateId) && isValidId(harvestId) && isEstateOwner(estateId);
+      }
+
+      // Operational Expenses Subcollection
+      match /expenses/{expenseId} {
+        allow get: if isValidId(estateId) && isValidId(expenseId) && isEstateMember(estateId);
+        allow list: if isValidId(estateId) && isEstateMember(estateId);
+
+        allow create: if isSignedIn()
+          && isVerifiedEmail()
+          && isValidId(estateId)
+          && isValidId(expenseId)
+          && isValidExpense(incoming(), estateId)
+          && incoming().createdBy == request.auth.uid
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && isEstateOwner(estateId);
+
+        allow update: if isSignedIn()
+          && isVerifiedEmail()
+          && isValidId(estateId)
+          && isValidId(expenseId)
+          && isValidExpense(incoming(), estateId)
+          && incoming().estateId == existing().estateId
+          && incoming().createdBy == existing().createdBy
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && (
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'date', 'category', 'description', 'recipient',
+              'canCount', 'ratePerCan',
+              'amount', 'receiptRef', 'notes', 'updatedAt'
+            ])
+          )
+          && isEstateOwner(estateId);
+
+        allow delete: if isValidId(estateId) && isValidId(expenseId) && isEstateOwner(estateId);
+      }
+
+      // Shareholders Subcollection
+      match /shareholders/{shareholderId} {
+        allow get: if isValidId(shareholderId) && isEstateMember(estateId);
+        allow list: if isValidId(estateId) && isEstateMember(estateId);
+
+        allow create: if isSignedIn()
+          && isVerifiedEmail()
+          && isValidId(estateId)
+          && isValidId(shareholderId)
+          && isValidShareholder(incoming(), estateId)
+          && incoming().createdBy == request.auth.uid
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && isEstateOwner(estateId);
+
+        allow update: if isSignedIn()
+          && isVerifiedEmail()
+          && isValidId(estateId)
+          && isValidId(shareholderId)
+          && isValidShareholder(incoming(), estateId)
+          && incoming().estateId == existing().estateId
+          && incoming().createdBy == existing().createdBy
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && (
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'name', 'email', 'roleLabel', 'sharePercent',
+              'initialCapital', 'bankInfo', 'isActive', 'updatedAt'
+            ])
+          )
+          && isEstateOwner(estateId);
+
+        allow delete: if isValidId(estateId) && isValidId(shareholderId) && isEstateOwner(estateId);
+      }
+
+      // Distribution Batches Subcollection
+      match /distributions/{distributionId} {
+        allow get: if isValidId(distributionId) && isEstateMember(estateId);
+        allow list: if isValidId(estateId) && isEstateMember(estateId);
+
+        allow create: if isSignedIn()
+          && isVerifiedEmail()
+          && isValidId(estateId)
+          && isValidId(distributionId)
+          && isValidDistribution(incoming(), estateId)
+          && incoming().createdBy == request.auth.uid
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && isEstateOwner(estateId);
+
+        allow update: if isSignedIn()
+          && isVerifiedEmail()
+          && isValidId(estateId)
+          && isValidId(distributionId)
+          && isValidDistribution(incoming(), estateId)
+          && existing().status != 'settled'
+          && incoming().estateId == existing().estateId
+          && incoming().createdBy == existing().createdBy
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && (
+            incoming().diff(existing()).affectedKeys().hasOnly(['status', 'notes', 'updatedAt'])
+          )
+          && isEstateOwner(estateId);
+
+        allow delete: if isValidId(estateId)
+          && isValidId(distributionId)
+          && existing().status != 'settled'
+          && isEstateOwner(estateId);
+
+        // Individual Shareholder Payouts Subcollection
+        match /payouts/{payoutId} {
+          allow get: if isValidId(estateId) && isValidId(distributionId) && isValidId(payoutId) && isEstateMember(estateId);
+          allow list: if isValidId(estateId) && isValidId(distributionId) && isEstateMember(estateId);
+
+          allow create: if isSignedIn()
+            && isVerifiedEmail()
+            && isValidId(estateId)
+            && isValidId(distributionId)
+            && isValidId(payoutId)
+            && isValidPayout(incoming(), estateId, distributionId)
+            && incoming().createdBy == request.auth.uid
+            && incoming().createdAt == request.time
+            && incoming().updatedAt == request.time
+            && isEstateOwner(estateId)
+            && existsAfter(/databases/$(database)/documents/estates/$(estateId)/distributions/$(distributionId));
+
+          allow update: if isSignedIn()
+            && isVerifiedEmail()
+            && isValidId(estateId)
+            && isValidId(distributionId)
+            && isValidId(payoutId)
+            && isValidPayout(incoming(), estateId, distributionId)
+            && existing().status != 'paid'
+            && incoming().estateId == existing().estateId
+            && incoming().distributionId == existing().distributionId
+            && incoming().shareholderId == existing().shareholderId
+            && incoming().createdBy == existing().createdBy
+            && incoming().createdAt == existing().createdAt
+            && incoming().updatedAt == request.time
+            && (
+              incoming().diff(existing()).affectedKeys().hasOnly(['status', 'paidDate', 'transferRef', 'updatedAt'])
+            )
+            && isEstateOwner(estateId);
+
+          allow delete: if isValidId(estateId)
+            && isValidId(distributionId)
+            && isValidId(payoutId)
+            && existing().status != 'paid'
+            && isEstateOwner(estateId);
+        }
+      }
+    }
+  }
+}

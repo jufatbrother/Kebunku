@@ -1,0 +1,6 @@
+{
+  "name": "SawitKas — Pembukuan Panen & Bagi Hasil Sawit",
+  "description": "Sistem pembukuan bendahara panen kelapa sawit dengan perhitungan bagi hasil pemegang saham dan laporan keuangan transparan.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

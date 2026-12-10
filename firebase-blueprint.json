@@ -1,0 +1,501 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Profil pengguna privat untuk autentikasi dan preferensi kebun aktif.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 160
+        },
+        "activeEstateId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "displayName", "email", "createdAt", "updatedAt"]
+    },
+    "Estate": {
+      "title": "Estate",
+      "description": "Entitas kebun kopi beserta daftar email pemegang saham untuk transparansi laporan.",
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "location": {
+          "type": "string",
+          "maxLength": 140
+        },
+        "areaHa": {
+          "type": "number"
+        },
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerEmail": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 160
+        },
+        "memberEmails": {
+          "type": "array",
+          "description": "Daftar email pemegang saham yang memiliki akses lihat transparan (maksimal 20)."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["name", "location", "areaHa", "ownerId", "ownerEmail", "memberEmails", "createdAt", "updatedAt"]
+    },
+    "HarvestRecord": {
+      "title": "HarvestRecord",
+      "description": "Catatan transaksi panen kopi (ceri merah, gabah, atau ose) beserta jumlah kaleng petik dan pendapatan.",
+      "type": "object",
+      "properties": {
+        "estateId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "date": {
+          "type": "string",
+          "maxLength": 10,
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+        },
+        "blockName": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "millName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "ticketNumber": {
+          "type": "string",
+          "maxLength": 60
+        },
+        "coffeeType": {
+          "type": "string",
+          "enum": ["kopi_merah", "gabah", "ose"]
+        },
+        "canCount": {
+          "type": "number"
+        },
+        "wagePerCan": {
+          "type": "number"
+        },
+        "grossWeightKg": {
+          "type": "number"
+        },
+        "deductionKg": {
+          "type": "number"
+        },
+        "netWeightKg": {
+          "type": "number"
+        },
+        "pricePerKg": {
+          "type": "number"
+        },
+        "totalRevenue": {
+          "type": "number"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["verified", "pending"]
+        },
+        "notes": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "createdBy": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "estateId",
+        "date",
+        "blockName",
+        "millName",
+        "ticketNumber",
+        "coffeeType",
+        "canCount",
+        "wagePerCan",
+        "grossWeightKg",
+        "deductionKg",
+        "netWeightKg",
+        "pricePerKg",
+        "totalRevenue",
+        "status",
+        "notes",
+        "createdBy",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ExpenseRecord": {
+      "title": "ExpenseRecord",
+      "description": "Catatan kas keluar operasional kebun kopi termasuk upah petik hitung kaleng dan upah jaga kebun.",
+      "type": "object",
+      "properties": {
+        "estateId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "date": {
+          "type": "string",
+          "maxLength": 10,
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+        },
+        "category": {
+          "type": "string",
+          "enum": ["upah_petik", "upah_jaga_kebun", "upah_panen", "transportasi", "pupuk_perawatan", "operasional_kebun", "administrasi", "lainnya"]
+        },
+        "description": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 200
+        },
+        "recipient": {
+          "type": "string",
+          "maxLength": 100
+        },
+        "canCount": {
+          "type": "number"
+        },
+        "ratePerCan": {
+          "type": "number"
+        },
+        "amount": {
+          "type": "number"
+        },
+        "receiptRef": {
+          "type": "string",
+          "maxLength": 60
+        },
+        "notes": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "createdBy": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "estateId",
+        "date",
+        "category",
+        "description",
+        "recipient",
+        "canCount",
+        "ratePerCan",
+        "amount",
+        "receiptRef",
+        "notes",
+        "createdBy",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Shareholder": {
+      "title": "Shareholder",
+      "description": "Pemegang saham kebun kopi dengan porsi persentase bagi hasil.",
+      "type": "object",
+      "properties": {
+        "estateId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 100
+        },
+        "email": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "roleLabel": {
+          "type": "string",
+          "maxLength": 60
+        },
+        "sharePercent": {
+          "type": "number"
+        },
+        "initialCapital": {
+          "type": "number"
+        },
+        "bankInfo": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "isActive": {
+          "type": "boolean"
+        },
+        "createdBy": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "estateId",
+        "name",
+        "email",
+        "roleLabel",
+        "sharePercent",
+        "initialCapital",
+        "bankInfo",
+        "isActive",
+        "createdBy",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "DistributionBatch": {
+      "title": "DistributionBatch",
+      "description": "Periode tutup buku dan perhitungan bagi hasil bersih pemegang saham.",
+      "type": "object",
+      "properties": {
+        "estateId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "periodLabel": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "startDate": {
+          "type": "string",
+          "maxLength": 10,
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+        },
+        "endDate": {
+          "type": "string",
+          "maxLength": 10,
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+        },
+        "totalHarvestKg": {
+          "type": "number"
+        },
+        "totalRevenue": {
+          "type": "number"
+        },
+        "totalExpenses": {
+          "type": "number"
+        },
+        "netProfit": {
+          "type": "number"
+        },
+        "distributedAmount": {
+          "type": "number"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["open", "settled"]
+        },
+        "notes": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "createdBy": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "estateId",
+        "periodLabel",
+        "startDate",
+        "endDate",
+        "totalHarvestKg",
+        "totalRevenue",
+        "totalExpenses",
+        "netProfit",
+        "distributedAmount",
+        "status",
+        "notes",
+        "createdBy",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ShareholderPayout": {
+      "title": "ShareholderPayout",
+      "description": "Rincian pencairan bagi hasil per pemegang saham dalam suatu periode tutup buku.",
+      "type": "object",
+      "properties": {
+        "estateId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "distributionId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "shareholderId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "shareholderName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 100
+        },
+        "shareholderEmail": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "sharePercent": {
+          "type": "number"
+        },
+        "amount": {
+          "type": "number"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["pending", "paid"]
+        },
+        "paidDate": {
+          "type": "string",
+          "maxLength": 20
+        },
+        "transferRef": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "createdBy": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "estateId",
+        "distributionId",
+        "shareholderId",
+        "shareholderName",
+        "shareholderEmail",
+        "sharePercent",
+        "amount",
+        "status",
+        "paidDate",
+        "transferRef",
+        "createdBy",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Profil pengguna privat; hanya dapat diakses oleh pemilik UID yang sama."
+    },
+    "/estates/{estateId}": {
+      "schema": { "$ref": "#/entities/Estate" },
+      "description": "Data induk kebun kopi dan daftar email pemegang saham yang terotorisasi."
+    },
+    "/estates/{estateId}/harvests/{harvestId}": {
+      "schema": { "$ref": "#/entities/HarvestRecord" },
+      "description": "Catatan panen kopi beserta jumlah kaleng petik kebun kopi."
+    },
+    "/estates/{estateId}/expenses/{expenseId}": {
+      "schema": { "$ref": "#/entities/ExpenseRecord" },
+      "description": "Catatan biaya operasional, upah petik per kaleng, dan upah jaga kebun."
+    },
+    "/estates/{estateId}/shareholders/{shareholderId}": {
+      "schema": { "$ref": "#/entities/Shareholder" },
+      "description": "Daftar pemegang saham dan porsi kepemilikan kebun."
+    },
+    "/estates/{estateId}/distributions/{distributionId}": {
+      "schema": { "$ref": "#/entities/DistributionBatch" },
+      "description": "Batch tutup buku dan bagi hasil pemegang saham per periode."
+    },
+    "/estates/{estateId}/distributions/{distributionId}/payouts/{payoutId}": {
+      "schema": { "$ref": "#/entities/ShareholderPayout" },
+      "description": "Rincian status pencairan bagi hasil per pemegang saham."
+    }
+  }
+}
